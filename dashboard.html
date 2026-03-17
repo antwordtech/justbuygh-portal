@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Dashboard · JustBuy Developers</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#060608;--bg2:#0d0d12;--bg3:#13131a;--bg4:#1c1c26;--bg5:#222230;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.12);
+  --text:#f0f0f8;--text2:#8888aa;--text3:#44445a;
+  --accent:#00ff87;--accent2:#00cc6a;--accent-dim:rgba(0,255,135,0.08);
+  --red:#ff4466;--blue:#4488ff;--orange:#ff8844;--yellow:#ffcc44;
+  --serif:'Bricolage Grotesque',sans-serif;--mono:'DM Mono',monospace;
+}
+[data-theme="light"]{
+  --bg:#f4f4f8;--bg2:#ffffff;--bg3:#ededf5;--bg4:#e4e4f0;--bg5:#d8d8ea;
+  --border:rgba(0,0,0,0.07);--border2:rgba(0,0,0,0.12);
+  --text:#0a0a14;--text2:#555570;--text3:#aaaacc;
+  --accent:#00aa5a;--accent2:#008844;--accent-dim:rgba(0,170,90,0.08);
+}
+html,body{min-height:100vh;background:var(--bg);color:var(--text);font-family:var(--serif);font-size:14px}
+.bg-mesh{
+  position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse 50% 40% at 10% 10%, rgba(0,255,135,0.03) 0%, transparent 70%),
+    radial-gradient(ellipse 30% 50% at 90% 90%, rgba(68,136,255,0.02) 0%, transparent 70%);
+}
+[data-theme="light"] .bg-mesh{
+  background:radial-gradient(ellipse 50% 40% at 10% 10%, rgba(0,170,90,0.04) 0%, transparent 70%);
+}
+
+/* Shell */
+.shell{position:relative;z-index:1;display:grid;grid-template-columns:240px 1fr;grid-template-rows:auto 1fr;min-height:100vh}
+.topbar{
+  grid-column:1/-1;height:56px;background:var(--bg2);
+  border-bottom:1px solid var(--border);display:flex;align-items:center;
+  justify-content:space-between;padding:0 1.5rem;
+  position:sticky;top:0;z-index:100;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-icon{width:28px;height:28px;background:var(--accent);border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#000;flex-shrink:0}
+.brand-name{font-weight:700;font-size:14px;letter-spacing:-0.3px}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.user-chip{display:flex;align-items:center;gap:8px;background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:5px 12px}
+.user-avatar{width:22px;height:22px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#000;flex-shrink:0}
+.user-name{font-size:12px;font-weight:600;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icon-btn{width:32px;height:32px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--text2);transition:all 0.15s}
+.icon-btn:hover{background:var(--bg4);color:var(--text)}
+
+/* Sidebar */
+.sidebar{background:var(--bg2);border-right:1px solid var(--border);padding:1rem 0;position:sticky;top:56px;height:calc(100vh - 56px);overflow-y:auto}
+.nav-section{margin-bottom:0.5rem}
+.nav-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;color:var(--text3);padding:0.5rem 1.25rem 0.25rem;font-family:var(--mono)}
+.nav-item{display:flex;align-items:center;gap:10px;padding:7px 1.25rem;cursor:pointer;color:var(--text2);font-size:13px;font-weight:500;transition:all 0.12s;border-left:2px solid transparent;margin:1px 0}
+.nav-item:hover{background:var(--bg3);color:var(--text)}
+.nav-item.active{background:var(--accent-dim);color:var(--accent);border-left-color:var(--accent)}
+.nav-item .ni{font-size:15px;flex-shrink:0}
+.nav-balance{margin:0.75rem 1rem;background:var(--accent-dim);border:1px solid rgba(0,255,135,0.15);border-radius:12px;padding:10px 12px}
+[data-theme="light"] .nav-balance{border-color:rgba(0,170,90,0.2)}
+.nb-label{font-size:10px;font-family:var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px}
+.nb-val{font-size:20px;font-weight:700;color:var(--accent);font-family:var(--mono);line-height:1}
+.nb-sub{font-size:10px;color:var(--text3);margin-top:3px}
+
+/* Main */
+.main{overflow-y:auto;height:calc(100vh - 56px)}
+.panel{display:none;padding:2rem;animation:fadeUp 0.2s ease both}
+.panel.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* Panel header */
+.panel-head{margin-bottom:2rem}
+.panel-title{font-size:1.75rem;font-weight:800;letter-spacing:-0.8px;margin-bottom:4px}
+.panel-sub{font-size:13px;color:var(--text2)}
+
+/* Stat cards */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:2rem}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:1.25rem;transition:border-color 0.15s}
+.stat-card:hover{border-color:var(--border2)}
+.sc-label{font-size:11px;font-family:var(--mono);color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px}
+.sc-val{font-size:26px;font-weight:700;font-family:var(--mono);line-height:1;margin-bottom:4px}
+.sc-sub{font-size:11px;color:var(--text3)}
+.sc-green .sc-val{color:var(--accent)}
+.sc-blue .sc-val{color:var(--blue)}
+.sc-orange .sc-val{color:var(--orange)}
+.sc-yellow .sc-val{color:var(--yellow)}
+
+/* API Key card */
+.key-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:1.5rem;margin-bottom:1.5rem}
+.key-card-title{font-weight:700;font-size:14px;margin-bottom:1rem;display:flex;align-items:center;gap:8px}
+.key-display{
+  background:var(--bg3);border:1px solid var(--border2);border-radius:10px;
+  padding:12px 14px;font-family:var(--mono);font-size:12px;
+  color:var(--text);display:flex;align-items:center;gap:10px;
+  margin-bottom:10px;
+}
+.key-val{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.key-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn-sm{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:7px 14px;border-radius:8px;font-size:12px;font-weight:600;
+  cursor:pointer;border:none;font-family:var(--serif);transition:all 0.12s;
+}
+.btn-accent{background:var(--accent);color:#000}
+.btn-accent:hover{background:var(--accent2)}
+.btn-ghost{background:var(--bg3);border:1px solid var(--border2);color:var(--text2)}
+.btn-ghost:hover{background:var(--bg4);color:var(--text)}
+.btn-red{background:rgba(255,68,102,0.1);border:1px solid rgba(255,68,102,0.3);color:var(--red)}
+.btn-red:hover{background:rgba(255,68,102,0.2)}
+.btn-full{width:100%;justify-content:center;padding:10px}
+
+/* Section divider */
+.section-divider{height:1px;background:var(--border);margin:1.5rem 0}
+
+/* Usage table */
+.table-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.table-head{padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.table-title{font-weight:700;font-size:13px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:8px 1.25rem;font-size:10px;font-family:var(--mono);color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;border-bottom:1px solid var(--border);font-weight:500}
+td{padding:10px 1.25rem;border-bottom:1px solid var(--border);font-size:12px;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--bg3)}
+.td-mono{font-family:var(--mono);color:var(--text2);font-size:11px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:10px;font-family:var(--mono);font-weight:600}
+.badge-ok{background:rgba(0,255,135,0.1);color:var(--accent);border:1px solid rgba(0,255,135,0.2)}
+.badge-err{background:rgba(255,68,102,0.1);color:var(--red);border:1px solid rgba(255,68,102,0.2)}
+.empty-state{padding:3rem;text-align:center;color:var(--text3);font-size:13px}
+.empty-icon{font-size:32px;margin-bottom:10px;opacity:0.4}
+
+/* Docs */
+.docs-section{margin-bottom:2rem}
+.docs-section h3{font-size:1.1rem;font-weight:700;margin-bottom:0.5rem}
+.docs-section p{font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:1rem}
+.endpoint-row{
+  display:flex;align-items:center;gap:10px;
+  background:var(--bg2);border:1px solid var(--border);border-radius:10px;
+  padding:10px 14px;margin-bottom:8px;font-size:13px;
+}
+.ep-method{font-family:var(--mono);font-size:10px;font-weight:600;padding:3px 8px;border-radius:5px;flex-shrink:0}
+.ep-post{background:rgba(0,255,135,0.1);color:var(--accent)}
+.ep-get{background:rgba(68,136,255,0.1);color:var(--blue)}
+.ep-path{font-family:var(--mono);font-size:12px;color:var(--text);flex:1}
+.ep-desc{font-size:11px;color:var(--text3)}
+.code-block{
+  background:var(--bg3);border:1px solid var(--border);border-radius:10px;
+  padding:1rem;font-family:var(--mono);font-size:11px;line-height:1.8;
+  color:var(--text2);overflow-x:auto;white-space:pre;margin:0.75rem 0;
+}
+.code-block .k{color:#ff79c6}
+.code-block .s{color:var(--accent)}
+.code-block .c{color:var(--text3);font-style:italic}
+
+/* Topup info */
+.topup-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:1.5rem;margin-bottom:1rem}
+.topup-step{display:flex;gap:12px;margin-bottom:1.25rem}
+.topup-step:last-child{margin-bottom:0}
+.step-num{width:28px;height:28px;border-radius:50%;background:var(--accent-dim);border:1px solid rgba(0,255,135,0.2);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;color:var(--accent);flex-shrink:0;margin-top:1px}
+[data-theme="light"] .step-num{border-color:rgba(0,170,90,0.25)}
+.step-body .step-title{font-weight:600;font-size:13px;margin-bottom:4px}
+.step-body p{font-size:12px;color:var(--text2);line-height:1.6}
+
+/* Tester */
+.tester-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+@media(max-width:900px){.tester-grid{grid-template-columns:1fr}}
+.tester-form{background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.tf-head{padding:1rem 1.25rem;border-bottom:1px solid var(--border);font-weight:700;font-size:13px}
+.tf-body{padding:1.25rem;display:flex;flex-direction:column;gap:0.875rem}
+.field label{display:block;font-size:10px;font-family:var(--mono);font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--text2);margin-bottom:5px}
+.field input,.field select{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px;color:var(--text);outline:none;transition:border-color 0.15s}
+.field input:focus,.field select:focus{border-color:var(--accent)}
+.field input::placeholder{color:var(--text3)}
+.field select option{background:var(--bg3)}
+.net-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.net-pill{padding:4px 10px;border-radius:20px;font-family:var(--mono);font-size:11px;border:1px solid var(--border2);color:var(--text2);cursor:pointer;transition:all 0.12s;background:var(--bg3)}
+.net-pill.sel,.net-pill:hover{background:var(--accent);color:#000;border-color:var(--accent)}
+.resp-panel{background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden;position:sticky;top:1.5rem}
+.rp-head{padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.rp-title{font-weight:700;font-size:13px;flex:1}
+.rp-status{font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:20px}
+.rs-ok{background:rgba(0,255,135,0.1);color:var(--accent)}
+.rs-err{background:rgba(255,68,102,0.1);color:var(--red)}
+.rs-wait{background:var(--bg4);color:var(--text3)}
+.rp-empty{padding:3rem;text-align:center;color:var(--text3);font-size:12px;font-family:var(--mono)}
+.json-box{padding:1.25rem;font-family:var(--mono);font-size:11px;line-height:1.8;max-height:400px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;color:var(--text2)}
+.jk{color:#ff79c6}.js{color:var(--accent)}.jn{color:var(--orange)}.jb{color:#cc88ff}
+
+/* Spinner */
+.spin{width:14px;height:14px;border:2px solid rgba(0,0,0,0.15);border-top-color:#000;border-radius:50%;animation:spin 0.6s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Toast */
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--bg2);border:1px solid var(--border2);border-radius:12px;padding:12px 18px;font-size:13px;font-weight:600;opacity:0;transform:translateY(10px);transition:all 0.25s;z-index:9999;display:flex;align-items:center;gap:8px;max-width:320px;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.ok{border-color:rgba(0,255,135,0.4);color:var(--accent)}
+.toast.err{border-color:rgba(255,68,102,0.4);color:var(--red)}
+
+/* Mobile */
+@media(max-width:680px){
+  .shell{grid-template-columns:1fr}
+  .sidebar{display:none}
+  .panel{padding:1.25rem}
+  .stat-grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body data-theme="dark">
+<div class="bg-mesh"></div>
+<div class="shell">
+
+<!-- Topbar -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-icon">J</div>
+    <span class="brand-name">JustBuy Developers</span>
+  </div>
+  <div class="topbar-right">
+    <div class="user-chip">
+      <div class="user-avatar" id="userAvatar">?</div>
+      <span class="user-name" id="userName">Loading...</span>
+    </div>
+    <button class="icon-btn" onclick="toggleTheme()" id="themeBtn" title="Toggle theme">☀️</button>
+    <button class="icon-btn" onclick="doSignOut()" title="Sign out">⏻</button>
+  </div>
+</header>
+
+<!-- Sidebar -->
+<nav class="sidebar">
+  <div class="nav-balance">
+    <div class="nb-label">Balance</div>
+    <div class="nb-val" id="sideBalance">—</div>
+    <div class="nb-sub">Ghana Cedis</div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Overview</div>
+    <div class="nav-item active" onclick="showPanel('dashboard')"><span class="ni">◈</span> Dashboard</div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Account</div>
+    <div class="nav-item" onclick="showPanel('apikey')"><span class="ni">⚿</span> API Key</div>
+    <div class="nav-item" onclick="showPanel('topup')"><span class="ni">◎</span> Top Up Balance</div>
+    <div class="nav-item" onclick="showPanel('usage')"><span class="ni">◷</span> Usage History</div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Build</div>
+    <div class="nav-item" onclick="showPanel('tester')"><span class="ni">◉</span> API Tester</div>
+    <div class="nav-item" onclick="showPanel('docs')"><span class="ni">◫</span> Documentation</div>
+  </div>
+</nav>
+
+<!-- Main -->
+<main class="main" id="mainArea">
+
+<!-- DASHBOARD -->
+<div class="panel active" id="panel-dashboard">
+  <div class="panel-head">
+    <div class="panel-title">Dashboard</div>
+    <div class="panel-sub">Welcome back — here's your account overview</div>
+  </div>
+  <div class="stat-grid">
+    <div class="stat-card sc-green">
+      <div class="sc-label">Balance</div>
+      <div class="sc-val" id="dashBalance">—</div>
+      <div class="sc-sub">Ghana Cedis</div>
+    </div>
+    <div class="stat-card sc-blue">
+      <div class="sc-label">API Key</div>
+      <div class="sc-val" id="dashKeyStatus">—</div>
+      <div class="sc-sub">Status</div>
+    </div>
+    <div class="stat-card sc-orange">
+      <div class="sc-label">Total Spent</div>
+      <div class="sc-val" id="dashSpent">—</div>
+      <div class="sc-sub">All time GHS</div>
+    </div>
+    <div class="stat-card sc-yellow">
+      <div class="sc-label">API Calls</div>
+      <div class="sc-val" id="dashCalls">—</div>
+      <div class="sc-sub">All time</div>
+    </div>
+  </div>
+
+  <div class="key-card">
+    <div class="key-card-title">⚿ Your API Key</div>
+    <div class="key-display">
+      <span class="key-val" id="dashApiKeyDisplay">No key generated yet</span>
+      <button class="btn-sm btn-ghost" onclick="copyKey()" id="copyKeyBtn">Copy</button>
+    </div>
+    <div class="key-actions">
+      <button class="btn-sm btn-accent" onclick="generateKey()" id="btnGenKey">Generate Key</button>
+      <button class="btn-sm btn-ghost" onclick="showPanel('tester')">Test API</button>
+      <button class="btn-sm btn-ghost" onclick="showPanel('docs')">View Docs</button>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-head">
+      <span class="table-title">Recent Activity</span>
+      <button class="btn-sm btn-ghost" onclick="showPanel('usage')">View all</button>
+    </div>
+    <div id="recentActivity">
+      <div class="empty-state"><div class="empty-icon">◷</div>No activity yet</div>
+    </div>
+  </div>
+</div>
+
+<!-- API KEY -->
+<div class="panel" id="panel-apikey">
+  <div class="panel-head">
+    <div class="panel-title">API Key</div>
+    <div class="panel-sub">Your secret key for authenticating API requests</div>
+  </div>
+
+  <div class="key-card">
+    <div class="key-card-title">⚿ Current API Key</div>
+    <div class="key-display">
+      <span class="key-val" id="keyPageDisplay">No key generated</span>
+      <button class="btn-sm btn-ghost" onclick="copyKey()">Copy</button>
+    </div>
+    <p style="font-size:12px;color:var(--text3);margin-bottom:1rem">Use this key in the <code style="font-family:var(--mono);color:var(--accent)">X-API-Key</code> header of every request.</p>
+    <div class="key-actions">
+      <button class="btn-sm btn-accent" onclick="generateKey()" id="btnGenKey2">Generate / Regenerate Key</button>
+    </div>
+  </div>
+
+  <div class="key-card">
+    <div class="key-card-title">How to use your key</div>
+    <div class="code-block"><span class="c"># Add this header to every API request</span>
+X-API-Key: <span class="s">jbg_live_your_key_here</span>
+
+<span class="c"># Example: Check your balance</span>
+curl https://api.justbuygh.com/api/balance \
+  -H <span class="s">"X-API-Key: jbg_live_your_key_here"</span>
+
+<span class="c"># Example: Send SMS</span>
+curl -X POST https://api.justbuygh.com/api/sms \
+  -H <span class="s">"X-API-Key: jbg_live_your_key_here"</span> \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"to":"0244000000","message":"Hello!","senderId":"MYAPP"}'</span></div>
+  </div>
+
+  <div class="key-card" style="border-color:rgba(255,68,102,0.2)">
+    <div class="key-card-title" style="color:var(--red)">⚠ Security Warning</div>
+    <p style="font-size:13px;color:var(--text2);line-height:1.7">Never expose your API key in frontend JavaScript, mobile apps, or public repositories. Always make API calls from your backend server. If your key is compromised, regenerate it immediately.</p>
+  </div>
+</div>
+
+<!-- TOP UP -->
+<div class="panel" id="panel-topup">
+  <div class="panel-head">
+    <div class="panel-title">Top Up Balance</div>
+    <div class="panel-sub">Add GHS credit to your account to make API calls</div>
+  </div>
+
+  <div class="stat-grid" style="margin-bottom:1.5rem">
+    <div class="stat-card sc-green">
+      <div class="sc-label">Current Balance</div>
+      <div class="sc-val" id="topupBalance">—</div>
+      <div class="sc-sub">Ghana Cedis</div>
+    </div>
+  </div>
+
+  <div class="topup-card">
+    <div style="font-weight:700;font-size:14px;margin-bottom:1.25rem">How to top up your balance</div>
+    <div class="topup-step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <div class="step-title">Contact JustBuy Admin</div>
+        <p>Send a WhatsApp or email to JustBuy to request a balance top up. Mention your registered email and the amount you want to add.</p>
+      </div>
+    </div>
+    <div class="topup-step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <div class="step-title">Make Payment</div>
+        <p>Pay via Mobile Money (MTN/Telecel/AirtelTigo) or bank transfer. JustBuy admin will confirm receipt.</p>
+      </div>
+    </div>
+    <div class="topup-step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <div class="step-title">Balance Updated</div>
+        <p>Your account balance will be updated within minutes. You'll see it reflected here on your dashboard immediately.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="topup-card">
+    <div style="font-weight:700;font-size:14px;margin-bottom:1rem">Pricing</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px">
+      <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+        <div style="font-size:11px;font-family:var(--mono);color:var(--text3);margin-bottom:6px">SMS</div>
+        <div style="font-size:18px;font-weight:700;color:var(--accent);font-family:var(--mono)">GHS 0.06</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">per message</div>
+      </div>
+      <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+        <div style="font-size:11px;font-family:var(--mono);color:var(--text3);margin-bottom:6px">Airtime</div>
+        <div style="font-size:18px;font-weight:700;color:var(--blue);font-family:var(--mono)">Amount</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">+ 1.5% back</div>
+      </div>
+      <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+        <div style="font-size:11px;font-family:var(--mono);color:var(--text3);margin-bottom:6px">Data</div>
+        <div style="font-size:18px;font-weight:700;color:var(--blue);font-family:var(--mono)">Amount</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">+ 1.5% back</div>
+      </div>
+      <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+        <div style="font-size:11px;font-family:var(--mono);color:var(--text3);margin-bottom:6px">Collections</div>
+        <div style="font-size:18px;font-weight:700;color:var(--orange);font-family:var(--mono)">GHS 0.50</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">flat fee</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- USAGE -->
+<div class="panel" id="panel-usage">
+  <div class="panel-head">
+    <div class="panel-title">Usage History</div>
+    <div class="panel-sub">Your last 50 API calls</div>
+  </div>
+  <div class="table-card">
+    <div class="table-head">
+      <span class="table-title">API Calls</span>
+      <button class="btn-sm btn-ghost" onclick="loadUsage()">Refresh</button>
+    </div>
+    <div id="usageTable">
+      <div class="empty-state"><div class="empty-icon">◷</div>Loading usage data...</div>
+    </div>
+  </div>
+</div>
+
+<!-- TESTER -->
+<div class="panel" id="panel-tester">
+  <div class="panel-head">
+    <div class="panel-title">API Tester</div>
+    <div class="panel-sub">Test your integration live</div>
+  </div>
+
+  <!-- Service selector -->
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:1.5rem" id="testerTabs">
+    <button class="btn-sm btn-accent" onclick="setTesterTab('sms',this)">SMS</button>
+    <button class="btn-sm btn-ghost" onclick="setTesterTab('airtime',this)">Airtime</button>
+    <button class="btn-sm btn-ghost" onclick="setTesterTab('data',this)">Data</button>
+    <button class="btn-sm btn-ghost" onclick="setTesterTab('collect',this)">Collections</button>
+    <button class="btn-sm btn-ghost" onclick="setTesterTab('bills',this)">Bills</button>
+    <button class="btn-sm btn-ghost" onclick="setTesterTab('ecg',this)">ECG</button>
+    <button class="btn-sm btn-ghost" onclick="setTesterTab('water',this)">Water</button>
+  </div>
+
+  <div class="tester-grid">
+    <div id="testerFormArea"></div>
+    <div id="testerRespArea"></div>
+  </div>
+</div>
+
+<!-- DOCS -->
+<div class="panel" id="panel-docs">
+  <div class="panel-head">
+    <div class="panel-title">Documentation</div>
+    <div class="panel-sub">Everything you need to integrate the JustBuy API</div>
+  </div>
+
+  <div class="docs-section">
+    <h3>Base URL</h3>
+    <div class="code-block">https://api.justbuygh.com</div>
+  </div>
+
+  <div class="docs-section">
+    <h3>Authentication</h3>
+    <p>Add your API key to every request using the <code style="font-family:var(--mono);color:var(--accent)">X-API-Key</code> header.</p>
+    <div class="code-block">X-API-Key: <span class="s">jbg_live_your_key_here</span></div>
+  </div>
+
+  <div class="docs-section">
+    <h3>All Endpoints</h3>
+    <div class="endpoint-row"><span class="ep-method ep-get">GET</span><span class="ep-path">/api/balance</span><span class="ep-desc">Check GHS balance</span></div>
+    <div class="endpoint-row"><span class="ep-method ep-get">GET</span><span class="ep-path">/api/usage</span><span class="ep-desc">Usage history</span></div>
+    <div class="endpoint-row"><span class="ep-method ep-post">POST</span><span class="ep-path">/api/sms</span><span class="ep-desc">Send SMS — GHS 0.06/msg</span></div>
+    <div class="endpoint-row"><span class="ep-method ep-post">POST</span><span class="ep-path">/api/korba/airtime</span><span class="ep-desc">Airtime topup</span></div>
+    <div class="endpoint-row"><span class="ep-method ep-post">POST</span><span class="ep-path">/api/korba/data</span><span class="ep-desc">Data bundle purchase</span></div>
+    <div class="endpoint-row"><span class="ep-method ep-post">POST</span><span class="ep-path">/api/korba/bundles</span><span class="ep-desc">List available bundles</span></div>
+    <div class="endpoint-row"><span class="ep-method ep-post">POST</span><span class="ep-path">/api/korba/collect</span><span class="ep-desc">Mobile money collection</span></div>
+    <div class="endpoint-row"><span class="ep-method ep-post">POST</span><span class="ep-path">/api/korba/bills</span><span class="ep-desc">Pay DSTV/GOTV/ECG bills</span></div>
+    <div class="endpoint-row"><span class="ep-method ep-post">POST</span><span class="ep-path">/api/korba/bills/validate</span><span class="ep-desc">Validate bill customer</span></div>
+    <div class="endpoint-row"><span class="ep-method ep-post">POST</span><span class="ep-path">/api/korba/ecg</span><span class="ep-desc">ECG Direct prepaid</span></div>
+    <div class="endpoint-row"><span class="ep-method ep-post">POST</span><span class="ep-path">/api/korba/ecg/lookup</span><span class="ep-desc">Lookup ECG meter</span></div>
+    <div class="endpoint-row"><span class="ep-method ep-post">POST</span><span class="ep-path">/api/korba/water</span><span class="ep-desc">GWCL water payment</span></div>
+    <div class="endpoint-row"><span class="ep-method ep-post">POST</span><span class="ep-path">/api/korba/water/lookup</span><span class="ep-desc">Lookup water account</span></div>
+    <div class="endpoint-row"><span class="ep-method ep-post">POST</span><span class="ep-path">/api/korba/status</span><span class="ep-desc">Check transaction status</span></div>
+  </div>
+
+  <div class="docs-section">
+    <h3>SMS Example</h3>
+    <div class="code-block"><span class="c">// Node.js</span>
+<span class="k">const</span> res = await fetch(<span class="s">'https://api.justbuygh.com/api/sms'</span>, {
+  method: <span class="s">'POST'</span>,
+  headers: {
+    <span class="s">'X-API-Key'</span>: <span class="s">'jbg_live_your_key'</span>,
+    <span class="s">'Content-Type'</span>: <span class="s">'application/json'</span>
+  },
+  body: JSON.stringify({
+    to: <span class="s">'0244000000'</span>,
+    message: <span class="s">'Your OTP is 4521'</span>,
+    senderId: <span class="s">'MYAPP'</span>
+  })
+});
+<span class="k">const</span> data = await res.json();
+<span class="c">// { success: true, cost: 0.06, balance: 9.94 }</span></div>
+  </div>
+
+  <div class="docs-section">
+    <h3>Error Codes</h3>
+    <div class="endpoint-row"><span class="ep-method" style="background:rgba(0,255,135,0.1);color:var(--accent);font-family:var(--mono);font-size:10px;font-weight:600;padding:3px 8px;border-radius:5px">200</span><span class="ep-path">Success</span><span class="ep-desc">Request completed</span></div>
+    <div class="endpoint-row"><span class="ep-method" style="background:rgba(255,68,102,0.1);color:var(--red);font-family:var(--mono);font-size:10px;font-weight:600;padding:3px 8px;border-radius:5px">401</span><span class="ep-path">Unauthorized</span><span class="ep-desc">Invalid or missing API key</span></div>
+    <div class="endpoint-row"><span class="ep-method" style="background:rgba(255,136,68,0.1);color:var(--orange);font-family:var(--mono);font-size:10px;font-weight:600;padding:3px 8px;border-radius:5px">402</span><span class="ep-path">Insufficient Balance</span><span class="ep-desc">Top up your account</span></div>
+    <div class="endpoint-row"><span class="ep-method" style="background:rgba(255,136,68,0.1);color:var(--orange);font-family:var(--mono);font-size:10px;font-weight:600;padding:3px 8px;border-radius:5px">403</span><span class="ep-path">Forbidden</span><span class="ep-desc">API key is disabled</span></div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCYjSkBM0dkEbomLeCwJw9_D7CGAeaW5dc",
+  authDomain: "datankoaa001.firebaseapp.com",
+  projectId: "datankoaa001",
+  storageBucket: "datankoaa001.firebasestorage.app",
+  messagingSenderId: "786583827272",
+  appId: "1:786583827272:web:4767b1ad9e19dfb1ce397d"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const API = 'https://api.justbuygh.com';
+
+let currentUser = null;
+let currentApiKey = null;
+
+// ── Theme ────────────────────────────────────────────────
+function toggleTheme() {
+  const html = document.documentElement;
+  const btn = document.getElementById('themeBtn');
+  if (html.dataset.theme === 'dark') {
+    html.dataset.theme = 'light'; btn.textContent = '🌙';
+    localStorage.setItem('theme', 'light');
+  } else {
+    html.dataset.theme = 'dark'; btn.textContent = '☀️';
+    localStorage.setItem('theme', 'dark');
+  }
+}
+const t = localStorage.getItem('theme') || 'dark';
+document.documentElement.dataset.theme = t;
+document.getElementById('themeBtn').textContent = t === 'dark' ? '☀️' : '🌙';
+
+// ── Toast ────────────────────────────────────────────────
+function toast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = 'toast ' + (type||'');
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ── Auth ─────────────────────────────────────────────────
+auth.onAuthStateChanged(async user => {
+  if (!user) { window.location.href = 'index.html'; return; }
+  currentUser = user;
+  const name = user.displayName || user.email.split('@')[0];
+  const initial = name[0].toUpperCase();
+  document.getElementById('userName').textContent = name;
+  document.getElementById('userAvatar').textContent = initial;
+  loadUserData();
+});
+
+async function loadUserData() {
+  if (!currentUser) return;
+  try {
+    const doc = await db.collection('users').doc(currentUser.uid).get();
+    const data = doc.data() || {};
+    const balance = parseFloat(data.balance || 0).toFixed(2);
+    const apiKey = data.apiKey || null;
+    currentApiKey = apiKey;
+
+    // Update all balance displays
+    ['dashBalance','sideBalance','topupBalance'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = balance;
+    });
+
+    // Key status
+    const ks = document.getElementById('dashKeyStatus');
+    if (ks) ks.textContent = apiKey ? 'Active' : 'None';
+
+    // Key displays
+    const kd = document.getElementById('dashApiKeyDisplay');
+    const kp = document.getElementById('keyPageDisplay');
+    const keyText = apiKey || 'No key — click Generate Key';
+    if (kd) kd.textContent = keyText;
+    if (kp) kp.textContent = keyText;
+
+    // Load usage for stats
+    loadUsageStats();
+    loadRecentActivity();
+
+  } catch(e) { console.error(e); }
+}
+
+async function loadUsageStats() {
+  try {
+    const res = await fetch(`${API}/api/usage`, {
+      headers: { 'X-API-Key': currentApiKey || '' }
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const logs = data.logs || [];
+    let totalSpent = 0;
+    logs.forEach(l => {
+      const fields = l.fields || {};
+      const cost = parseFloat(fields.cost?.doubleValue || fields.cost?.integerValue || 0);
+      totalSpent += cost;
+    });
+    const ds = document.getElementById('dashSpent');
+    const dc = document.getElementById('dashCalls');
+    if (ds) ds.textContent = totalSpent.toFixed(2);
+    if (dc) dc.textContent = logs.length;
+  } catch(e) {}
+}
+
+async function loadRecentActivity() {
+  if (!currentApiKey) return;
+  try {
+    const res = await fetch(`${API}/api/usage`, {
+      headers: { 'X-API-Key': currentApiKey }
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const logs = (data.logs || []).slice(0, 5);
+    renderActivityTable('recentActivity', logs);
+  } catch(e) {}
+}
+
+async function loadUsage() {
+  if (!currentApiKey) {
+    document.getElementById('usageTable').innerHTML = '<div class="empty-state"><div class="empty-icon">⚿</div>Generate an API key first</div>';
+    return;
+  }
+  document.getElementById('usageTable').innerHTML = '<div class="empty-state">Loading...</div>';
+  try {
+    const res = await fetch(`${API}/api/usage`, {
+      headers: { 'X-API-Key': currentApiKey }
+    });
+    const data = await res.json();
+    const logs = data.logs || [];
+    renderActivityTable('usageTable', logs, true);
+  } catch(e) {
+    document.getElementById('usageTable').innerHTML = '<div class="empty-state">Failed to load</div>';
+  }
+}
+
+function renderActivityTable(containerId, logs, full) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  if (!logs || logs.length === 0) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">◷</div>No activity yet</div>';
+    return;
+  }
+  const rows = logs.map(l => {
+    const f = l.fields || {};
+    const endpoint = f.endpoint?.stringValue || '—';
+    const cost = parseFloat(f.cost?.doubleValue || f.cost?.integerValue || 0).toFixed(2);
+    const status = f.status?.integerValue || '—';
+    const ts = f.timestamp?.timestampValue || '';
+    const time = ts ? new Date(ts).toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit'}) : '—';
+    const ok = parseInt(status) < 400;
+    return `<tr>
+      <td class="td-mono">${endpoint}</td>
+      <td><span class="badge ${ok ? 'badge-ok' : 'badge-err'}">${status}</span></td>
+      <td class="td-mono">GHS ${cost}</td>
+      <td class="td-mono">${time}</td>
+    </tr>`;
+  }).join('');
+  el.innerHTML = `<table><thead><tr><th>Endpoint</th><th>Status</th><th>Cost</th><th>Time</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// ── Generate key ─────────────────────────────────────────
+async function generateKey() {
+  if (!currentUser) return;
+  const btns = ['btnGenKey','btnGenKey2'];
+  btns.forEach(id => { const b = document.getElementById(id); if(b) { b.disabled=true; b.textContent='Generating...'; }});
+  try {
+    const res = await fetch(`${API}/admin/create-key`, {
+      method: 'POST',
+      headers: { 'X-Admin-Secret': 'JustBuyAdmin2026!', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uid: currentUser.uid, name: currentUser.displayName || 'Developer' })
+    });
+    const data = await res.json();
+    if (data.success && data.apiKey) {
+      currentApiKey = data.apiKey;
+      ['dashApiKeyDisplay','keyPageDisplay'].forEach(id => {
+        const el = document.getElementById(id); if(el) el.textContent = data.apiKey;
+      });
+      const ks = document.getElementById('dashKeyStatus');
+      if (ks) ks.textContent = 'Active';
+      toast('API key generated!', 'ok');
+    } else {
+      toast('Failed to generate key', 'err');
+    }
+  } catch(e) { toast('Error: ' + e.message, 'err'); }
+  btns.forEach(id => { const b = document.getElementById(id); if(b) { b.disabled=false; b.textContent=id==='btnGenKey'?'Generate Key':'Generate / Regenerate Key'; }});
+}
+
+function copyKey() {
+  if (!currentApiKey) return toast('No key to copy', 'err');
+  navigator.clipboard.writeText(currentApiKey).then(() => toast('API key copied!', 'ok'));
+}
+
+// ── Sign out ─────────────────────────────────────────────
+async function doSignOut() {
+  await auth.signOut();
+  window.location.href = 'index.html';
+}
+
+// ── Panel navigation ─────────────────────────────────────
+function showPanel(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const panel = document.getElementById('panel-' + id);
+  if (panel) panel.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.getAttribute('onclick')?.includes(`'${id}'`)) n.classList.add('active');
+  });
+  if (id === 'usage') loadUsage();
+  if (id === 'tester') initTester();
+}
+
+// ── API Tester ───────────────────────────────────────────
+const testerForms = {
+  sms: {
+    title: 'Send SMS',
+    endpoint: '/api/sms',
+    method: 'POST',
+    fields: [
+      {id:'smsTo',label:'To (phone number)',placeholder:'0244000000',type:'tel'},
+      {id:'smsSender',label:'Sender ID',placeholder:'MYAPP'},
+      {id:'smsMsg',label:'Message',placeholder:'Hello from JustBuy API!',type:'textarea'},
+    ],
+    build: () => ({ to: v('smsTo'), senderId: v('smsSender'), message: v('smsMsg') })
+  },
+  airtime: {
+    title: 'Airtime Topup',
+    endpoint: '/api/korba/airtime',
+    method: 'POST',
+    network: {id:'airtimeNet',options:['MTN','VOD','AIR','TIG']},
+    fields: [
+      {id:'airtimeTo',label:'Phone Number',placeholder:'0244000000',type:'tel'},
+      {id:'airtimeAmt',label:'Amount (GHS)',placeholder:'1',type:'number'},
+    ],
+    build: () => ({ customerNumber: v('airtimeTo'), amount: parseFloat(v('airtimeAmt')), networkCode: getNet('airtimeNet') })
+  },
+  data: {
+    title: 'Data Bundle',
+    endpoint: '/api/korba/data',
+    method: 'POST',
+    network: {id:'dataNet',options:['MTN','MTN_FIBRE','AIRTELTIGO','VODAFONE']},
+    fields: [
+      {id:'dataTo',label:'Phone Number',placeholder:'0244000000',type:'tel'},
+      {id:'dataAmt',label:'Amount (GHS)',placeholder:'10',type:'number'},
+      {id:'dataProd',label:'Product ID (from bundles list)',placeholder:'MTNVB1'},
+    ],
+    build: () => ({ customerNumber: v('dataTo'), amount: parseFloat(v('dataAmt')), network: getNet('dataNet'), productId: v('dataProd') })
+  },
+  collect: {
+    title: 'Mobile Money Collection',
+    endpoint: '/api/korba/collect',
+    method: 'POST',
+    network: {id:'collectNet',options:['MTN','VOD','AIR','TIG']},
+    fields: [
+      {id:'collectTo',label:'Customer Number',placeholder:'0244000000',type:'tel'},
+      {id:'collectAmt',label:'Amount (GHS)',placeholder:'10',type:'number'},
+      {id:'collectDesc',label:'Description',placeholder:'Payment for order'},
+    ],
+    build: () => ({ customerNumber: v('collectTo'), amount: parseFloat(v('collectAmt')), networkCode: getNet('collectNet'), description: v('collectDesc') })
+  },
+  bills: {
+    title: 'Bill Payment',
+    endpoint: '/api/korba/bills',
+    method: 'POST',
+    network: {id:'billType',options:['DSTV','GOTV','STARTIMES','ECG']},
+    fields: [
+      {id:'billCustomer',label:'Customer / Smartcard #',placeholder:'7020000004'},
+      {id:'billAmt',label:'Amount (GHS)',placeholder:'100',type:'number'},
+    ],
+    build: () => ({ customerNumber: v('billCustomer'), billType: getNet('billType'), amount: parseFloat(v('billAmt')) })
+  },
+  ecg: {
+    title: 'ECG Direct',
+    endpoint: '/api/korba/ecg',
+    method: 'POST',
+    fields: [
+      {id:'ecgPhone',label:'Phone (233 format)',placeholder:'23324XXXXXXX',type:'tel'},
+      {id:'ecgAccount',label:'Meter / Account #',placeholder:'G13304130'},
+      {id:'ecgAmt',label:'Amount (GHS)',placeholder:'50',type:'number'},
+    ],
+    build: () => ({ phoneNumber: v('ecgPhone'), accountNumber: v('ecgAccount'), amount: parseFloat(v('ecgAmt')) })
+  },
+  water: {
+    title: 'GWCL Water',
+    endpoint: '/api/korba/water',
+    method: 'POST',
+    fields: [
+      {id:'waterPhone',label:'Customer Phone (233 format)',placeholder:'23324XXXXXXX',type:'tel'},
+      {id:'waterAccount',label:'Account Number',placeholder:'GW123456789'},
+      {id:'waterAmt',label:'Amount (GHS)',placeholder:'30',type:'number'},
+    ],
+    build: () => ({ customerNumber: v('waterPhone'), accountNumber: v('waterAccount'), amount: parseFloat(v('waterAmt')) })
+  }
+};
+
+let currentTesterService = 'sms';
+
+function v(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
+function getNet(groupId) {
+  const sel = document.querySelector(`#${groupId} .net-pill.sel`);
+  return sel ? sel.dataset.val : '';
+}
+function selNet(groupId, el) {
+  document.querySelectorAll(`#${groupId} .net-pill`).forEach(p => p.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+function setTesterTab(service, btn) {
+  document.querySelectorAll('#testerTabs button').forEach(b => {
+    b.className = 'btn-sm btn-ghost';
+  });
+  btn.className = 'btn-sm btn-accent';
+  currentTesterService = service;
+  initTester();
+}
+
+function initTester() {
+  const svc = testerForms[currentTesterService];
+  if (!svc) return;
+  const formArea = document.getElementById('testerFormArea');
+  const respArea = document.getElementById('testerRespArea');
+
+  let networkHtml = '';
+  if (svc.network) {
+    const pills = svc.network.options.map((o, i) =>
+      `<div class="net-pill ${i===0?'sel':''}" data-val="${o}" onclick="selNet('${svc.network.id}',this)">${o}</div>`
+    ).join('');
+    networkHtml = `<div class="field"><label>Network</label><div class="net-pills" id="${svc.network.id}">${pills}</div></div>`;
+  }
+
+  const fieldsHtml = svc.fields.map(f => {
+    const inp = f.type === 'textarea'
+      ? `<textarea id="${f.id}" placeholder="${f.placeholder}" style="width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px;color:var(--text);outline:none;resize:vertical;min-height:70px;line-height:1.5" oninput=""></textarea>`
+      : `<input type="${f.type||'text'}" id="${f.id}" placeholder="${f.placeholder}"/>`;
+    return `<div class="field"><label>${f.label}</label>${inp}</div>`;
+  }).join('');
+
+  formArea.innerHTML = `
+    <div class="tester-form">
+      <div class="tf-head">${svc.title}</div>
+      <div class="tf-body">
+        ${networkHtml}
+        ${fieldsHtml}
+        <button class="btn-sm btn-accent btn-full" onclick="runTester()" id="btnRunTest">
+          <span id="runTestText">Send Request</span>
+        </button>
+      </div>
+    </div>`;
+
+  respArea.innerHTML = `
+    <div class="resp-panel">
+      <div class="rp-head">
+        <span class="rp-title">Response</span>
+        <span class="rp-status rs-wait" id="respStatus">waiting</span>
+      </div>
+      <div class="rp-empty" id="respEmpty">Response will appear here</div>
+      <div id="respBody" style="display:none"></div>
+    </div>`;
+}
+
+async function runTester() {
+  if (!currentApiKey) return toast('Generate an API key first', 'err');
+  const svc = testerForms[currentTesterService];
+  const btn = document.getElementById('btnRunTest');
+  const txt = document.getElementById('runTestText');
+  if (btn) btn.disabled = true;
+  if (txt) txt.innerHTML = '<div class="spin"></div>';
+
+  try {
+    const body = svc.build();
+    const res = await fetch(`${API}${svc.endpoint}`, {
+      method: svc.method,
+      headers: { 'X-API-Key': currentApiKey, 'Content-Type': 'application/json' },
+      body: svc.method === 'POST' ? JSON.stringify(body) : undefined
+    });
+    const data = await res.json();
+    const ok = res.ok && data.success !== false;
+
+    document.getElementById('respEmpty').style.display = 'none';
+    document.getElementById('respBody').style.display = 'block';
+    document.getElementById('respStatus').className = `rp-status ${ok ? 'rs-ok' : 'rs-err'}`;
+    document.getElementById('respStatus').textContent = ok ? '✓ OK' : '✗ Error';
+    document.getElementById('respBody').innerHTML = `<div class="json-box">${highlightJson(data)}</div>`;
+
+    if (data.balance !== undefined) {
+      const bal = parseFloat(data.balance).toFixed(2);
+      ['dashBalance','sideBalance','topupBalance'].forEach(id => {
+        const el = document.getElementById(id); if(el) el.textContent = bal;
+      });
+    }
+
+    toast(ok ? 'Request successful!' : (data.error || 'Request failed'), ok ? 'ok' : 'err');
+  } catch(e) {
+    document.getElementById('respEmpty').style.display = 'none';
+    document.getElementById('respBody').style.display = 'block';
+    document.getElementById('respBody').innerHTML = `<div class="json-box" style="color:var(--red)">${e.message}</div>`;
+    toast('Network error', 'err');
+  }
+
+  if (btn) btn.disabled = false;
+  if (txt) txt.textContent = 'Send Request';
+}
+
+function highlightJson(obj) {
+  return JSON.stringify(obj, null, 2)
+    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, m => {
+      if (/^"/.test(m)) return /:$/.test(m) ? `<span class="jk">${m}</span>` : `<span class="js">${m}</span>`;
+      if (/true|false|null/.test(m)) return `<span class="jb">${m}</span>`;
+      return `<span class="jn">${m}</span>`;
+    });
+}
+
+// Init tester on load
+setTimeout(initTester, 100);
+</script>
+</body>
+</html>
